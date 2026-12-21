@@ -4,6 +4,19 @@ All notable changes to the YouTube Dynamic Video Grid project will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.5] - 2026-12-21
+
+### Fixed
+
+- Tiny thumbnails in narrow windows, caused by always showing at least three videos per row
+- Extra empty space above the first row of videos
+- Video count calculated from 10px spacing and a 40px margin instead of the 16px spacing on the page
+
+### Changed
+
+- Minimum videos per row lowered from 3 to 1
+- Some window widths show one video fewer per row because of the corrected spacing
+
 ## [1.0.4] - 2026-12-21
 
 ### Fixed

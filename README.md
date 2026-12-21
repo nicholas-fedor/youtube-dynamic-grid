@@ -4,7 +4,7 @@
 
 YouTube Dynamic Video Grid is a Tampermonkey userscript that enhances the YouTube video grid by dynamically adjusting the number of videos displayed per row based on the browser window's width.
 This script ensures a responsive layout, optimizing screen space for a better browsing experience.
-The script calculates the optimal number of videos (between 3 and 12) and applies the necessary CSS overrides.
+The script calculates the optimal number of videos (up to 12) and applies the necessary CSS overrides.
 
 I was encountering one of YouTube's infamous UI issues while browsing on my ultrawide.
 This is a script that I use personally, so your mileage may vary; however, you should be able to change it depending on your use case.
@@ -34,7 +34,7 @@ This is a script that I use personally, so your mileage may vary; however, you s
 
 ## Features
 
-- **Responsive Grid**: Adjusts the number of videos per row (3 to 12) based on the width available to the grid.
+- **Responsive Grid**: Adjusts the number of videos per row (up to 12) based on the width available to the grid.
 - **Full-Width Channel Pages**: Expands a channel's video grid to the full page width.
 - **Seamless Integration**: Works on YouTube's main page and other video grid pages.
 - **Efficient Updates**: Recalculates only when a grid appears or changes size, with no polling.
@@ -54,9 +54,10 @@ This is a script that I use personally, so your mileage may vary; however, you s
 
 ## Parameters
 
-- `videoWidth`: 340px (thumbnail width, tuned for ~9 items on 3440x1440)
-- `margin`: 40px (total left/right margins)
-- `gap`: 10px (spacing between thumbnails)
+- `VIDEO_WIDTH`: 340px (preferred video width, tuned for ~9 items on 3440x1440)
+- `SPACING`: 16px (space between videos and between rows)
+- `MIN_ITEMS`: 1 (minimum videos per row)
+- `MAX_ITEMS`: 12 (maximum videos per row)
 
 ## Limitations
 
