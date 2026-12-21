@@ -4,6 +4,21 @@ All notable changes to the YouTube Dynamic Video Grid project will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.3] - 2026-12-21
+
+### Fixed
+
+- Tiny thumbnails on channel pages, caused by counting videos for the whole window instead of the grid
+- Video grid held to a narrow centered column on channel pages
+- Grid not updating after navigation when YouTube kept the previous page's grid in the document
+- Shorts grids showing one item fewer per row than YouTube's own layout
+- Grid updates being postponed for as long as the page kept changing
+
+### Changed
+
+- The number of videos per row is based on the grid's width, which excludes the sidebar
+- Layout rules apply only to video grids and the column that holds them
+
 ## [1.0.2] - 2025-05-30
 
 ### Fixed
