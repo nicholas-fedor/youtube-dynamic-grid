@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube Dynamic Video Grid
 // @namespace    https://github.com/nicholas-fedor/youtube-dynamic-grid
-// @version      1.0.2
+// @version      1.0.3
 // @description  Dynamically adjusts the YouTube video grid to display an optimal number of videos per row based on window width, overriding the default 3-video grid for a more responsive layout
 // @author       Nick Fedor
 // @match        *://www.youtube.com/*
@@ -18,12 +18,8 @@
 
 /**
  * YouTube Dynamic Video Grid Tampermonkey script.
- * Adjusts the YouTube video grid to display 3-12 videos per row based on window width.
+ * Widens the YouTube video grid to the full page and fits 3-12 videos per row to its width.
  * Skips execution on playlist pages to prevent layout overlap.
- * Version history:
- * - 1.0.2 (2025-05-30): Fixed playlist overlap, improved navigation handling, refactored for maintainability.
- * - 1.0.1 (2025-05-13): Added SPA navigation, CSP compliance, optimized polling.
- * - 1.0.0 (2024-04-25): Initial release.
  */
 
 (function () {
@@ -40,11 +36,36 @@
     GRID_POLL_INTERVALS: { early: 200, regular: 1000 }, // Polling intervals in ms
     POLLING_DURATIONS: { early: 5000, regular: 25000 }, // Polling durations in ms
     DEBOUNCE_DELAY: 100, // Debounce delay for navigation and resize in ms
-    UPDATE_DELAY: 50, // Debounce delay for grid updates in ms
+    UPDATE_DELAY: 50, // Delay before a grid update runs in ms
     RETRY_ATTEMPTS: 20, // Grid update retry attempts
     RETRY_INTERVAL: 100, // Retry interval in ms
     STABLE_COUNT: 5, // Number of stable checks to stop polling
   };
+
+  // Matches video grids. Shorts keep YouTube's own layout, so the item rule
+  // below also skips Shorts shown inside a video grid.
+  const GRID_SELECTOR =
+    'ytd-rich-grid-renderer:not([hidden], [is-shorts-grid])';
+
+  // Layout rules that don't depend on the number of items per row.
+  // [page-subtype] makes the column rule specific enough to override YouTube's
+  // own !important width, which keeps channel pages in a narrow column.
+  const LAYOUT_CSS = `
+    ytd-two-column-browse-results-renderer[page-subtype]:has(${GRID_SELECTOR}),
+    ${GRID_SELECTOR} > #contents {
+      max-width: 100% !important;
+      width: 100% !important;
+      padding: 0 !important;
+    }
+    ${GRID_SELECTOR} {
+      max-width: 100% !important;
+      padding: 0 !important;
+      gap: ${CONFIG.GAP}px !important;
+    }
+    ${GRID_SELECTOR} ytd-rich-item-renderer:not(.ytdRichItemRendererIsShortsGrid) {
+      margin: 0 8px 16px 8px !important;
+    }
+  `;
 
   // Utility Functions
   /**
@@ -73,19 +94,23 @@
   // Grid Management Functions
   const GridManager = {
     /**
-     * Calculates the number of items per row based on container width.
+     * Finds the video grid on screen. YouTube keeps the grids of earlier pages
+     * in the document inside hidden ancestors, where they have no width.
+     * @returns {Element | undefined} The grid, or undefined if none is on screen
+     */
+    findGrid() {
+      return [...document.querySelectorAll(GRID_SELECTOR)].find(
+        grid => grid.getBoundingClientRect().width > 0
+      );
+    },
+
+    /**
+     * Calculates the number of items per row that fit the grid's width.
+     * @param {Element} grid - Grid to measure
      * @returns {number} Number of items per row (3-12)
      */
-    calculateItemsPerRow() {
-      const container = document.querySelector(
-        '#contents, ytd-two-column-browse-results-renderer, body'
-      );
-      if (!container) {
-        logger('No container found for grid calculation', 'error');
-        return CONFIG.MIN_ITEMS;
-      }
-      const width =
-        container.getBoundingClientRect().width || window.innerWidth;
+    calculateItemsPerRow(grid) {
+      const { width } = grid.getBoundingClientRect();
       const items = Math.round(
         (width - CONFIG.MARGIN) / (CONFIG.VIDEO_WIDTH + CONFIG.GAP)
       );
@@ -93,20 +118,21 @@
     },
 
     /**
-     * Updates the grid's elements-per-row attribute and CSS styles.
+     * Updates the grid's elements-per-row attribute and CSS styles after 50 ms.
+     * Calls made while an update is pending share it instead of postponing it,
+     * so the grid still updates while the page is constantly changing.
      */
     updateGrid() {
-      if (this.updateTimeout) clearTimeout(this.updateTimeout);
+      if (this.updateTimeout) return;
       this.updateTimeout = setTimeout(() => {
+        this.updateTimeout = null;
         try {
-          const grid = document.querySelector(
-            'ytd-rich-grid-renderer:not([hidden])'
-          );
+          const grid = this.findGrid();
           if (!grid) {
             logger('No visible grid found');
             return;
           }
-          const itemsPerRow = this.calculateItemsPerRow();
+          const itemsPerRow = this.calculateItemsPerRow(grid);
           const currentItems = getComputedStyle(grid)
             .getPropertyValue('--ytd-rich-grid-items-per-row')
             .trim();
@@ -127,7 +153,7 @@
     },
 
     /**
-     * Injects or updates the CSS style element for the grid.
+     * Injects the CSS style element with the layout rules.
      */
     injectCSS() {
       if (isPlaylistPage()) {
@@ -135,16 +161,14 @@
         this.removeCSS();
         return;
       }
-      let style = document.getElementById('dynamic-grid-style');
-      if (!style) {
-        style = document.createElement('style');
-        style.id = 'dynamic-grid-style';
-        const nonce = document.querySelector('meta[name="csp-nonce"]')?.content;
-        if (nonce) style.nonce = nonce;
-        document.head.appendChild(style);
-        logger('Injected CSS style element', 'debug');
-      }
-      this.updateCSS(this.calculateItemsPerRow());
+      if (document.getElementById('dynamic-grid-style')) return;
+      const style = document.createElement('style');
+      style.id = 'dynamic-grid-style';
+      const nonce = document.querySelector('meta[name="csp-nonce"]')?.content;
+      if (nonce) style.nonce = nonce;
+      style.textContent = LAYOUT_CSS;
+      document.head.appendChild(style);
+      logger('Injected CSS style element', 'debug');
     },
 
     /**
@@ -154,28 +178,12 @@
     updateCSS(itemsPerRow) {
       const style = document.getElementById('dynamic-grid-style');
       if (!style) return;
-      style.textContent = `
-        #contents, ytd-two-column-browse-results-renderer {
-          max-width: 100% !important;
-          width: 100% !important;
-          padding: 0 !important;
-        }
-        ytd-rich-grid-renderer:not([hidden]) {
-          --ytd-rich-grid-items-per-row: ${itemsPerRow} !important;
-          --ytd-rich-grid-posts-per-row: ${itemsPerRow} !important;
-          max-width: 100% !important;
-          padding: 0 !important;
-          gap: ${CONFIG.GAP}px !important;
-        }
-        ytd-rich-grid-renderer:not([hidden]) [is-in-first-column] {
-          margin-left: 8px !important;
-          margin-right: 8px !important;
-          margin-bottom: 16px !important;
-        }
-        ytd-rich-grid-renderer:not([hidden]) ytd-rich-item-renderer {
-          margin: 0 8px 16px 8px !important;
-        }
-      `;
+      style.textContent = `${LAYOUT_CSS}
+    ${GRID_SELECTOR} {
+      --ytd-rich-grid-items-per-row: ${itemsPerRow} !important;
+      --ytd-rich-grid-posts-per-row: ${itemsPerRow} !important;
+    }
+  `;
     },
 
     /**
@@ -207,10 +215,7 @@
         return;
       }
       this.updateGrid();
-      if (
-        attempts > 0 &&
-        !document.querySelector('ytd-rich-grid-renderer:not([hidden])')
-      ) {
+      if (attempts > 0 && !this.findGrid()) {
         logger(`Retrying grid update (${attempts} attempts left)`, 'debug');
         setTimeout(() => this.tryUpdate(attempts - 1), CONFIG.RETRY_INTERVAL);
       }
@@ -231,16 +236,14 @@
       const interval = CONFIG.GRID_POLL_INTERVALS[mode];
       const duration = CONFIG.POLLING_DURATIONS[mode];
       this.pollInterval = setInterval(() => {
-        const grid = document.querySelector(
-          'ytd-rich-grid-renderer:not([hidden])'
-        );
+        const grid = this.findGrid();
         if (grid) {
           const currentItems = getComputedStyle(grid)
             .getPropertyValue('--ytd-rich-grid-items-per-row')
             .trim();
           const currentAttr =
             grid.getAttribute('elements-per-row') || 'unknown';
-          const itemsPerRow = this.calculateItemsPerRow();
+          const itemsPerRow = this.calculateItemsPerRow(grid);
           if (
             currentItems !== String(itemsPerRow) ||
             currentAttr !== String(itemsPerRow)
@@ -422,6 +425,7 @@
     NavigationManager.navigationTimeouts.forEach(clearTimeout);
     clearTimeout(NavigationManager.resizeTimeout);
     clearTimeout(GridManager.updateTimeout);
+    GridManager.updateTimeout = null;
     clearTimeout(NavigationManager.navigationDebounce);
     if (NavigationManager.eventListeners) {
       window.removeEventListener(
