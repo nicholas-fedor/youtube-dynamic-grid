@@ -4,6 +4,25 @@ All notable changes to the YouTube Dynamic Video Grid project will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.4] - 2026-12-21
+
+### Fixed
+
+- Script running inside embedded YouTube players
+- Video spacing being applied to Shorts shown inside a video grid
+- Overlapping timers that could stop newer polling or start it twice
+- YouTube's own layout values being removed from a grid on playlist pages
+
+### Changed
+
+- Replaced polling, retries and navigation tracking with observers that react when a grid appears or changes size
+- Shortened debug messages so they no longer include a log level
+
+### Removed
+
+- Handling for the `elements-per-row` attribute, which doesn't affect the grid's layout
+- Content Security Policy nonce lookup, which YouTube's pages don't provide
+
 ## [1.0.3] - 2026-12-21
 
 ### Fixed

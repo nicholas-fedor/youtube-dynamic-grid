@@ -37,8 +37,7 @@ This is a script that I use personally, so your mileage may vary; however, you s
 - **Responsive Grid**: Adjusts the number of videos per row (3 to 12) based on the width available to the grid.
 - **Full-Width Channel Pages**: Expands a channel's video grid to the full page width.
 - **Seamless Integration**: Works on YouTube's main page and other video grid pages.
-- **Efficient Updates**: Uses MutationObserver and event listeners for real-time grid adjustments.
-- **Fallback Mechanism**: Includes polling and retries to ensure compatibility with YouTube's dynamic loading.
+- **Efficient Updates**: Recalculates only when a grid appears or changes size, with no polling.
 
 ## Installation
 
